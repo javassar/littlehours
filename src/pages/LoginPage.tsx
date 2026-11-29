@@ -13,6 +13,11 @@ import { supabase } from '../lib/supabase';
 import swansSoftPink from '../components/illustrations/swans_red.png';
 import './LoginPage.css';
 
+const VERIFICATION_WAIT_ERROR =
+  'Security verification is still running. Please wait a moment and try again.';
+const VERIFICATION_LOAD_ERROR =
+  "Verification couldn't load. If you use an ad blocker or privacy extension, please pause it and refresh.";
+
 export const LoginPage: React.FC = () => {
   const { user, signIn, signInAnonymously, isConfigured } = useAuth();
   const navigate = useNavigate();
@@ -86,7 +91,7 @@ export const LoginPage: React.FC = () => {
     const token = await turnstileRef.current?.getToken();
     if (!token) {
       setSubmitting(false);
-      setError('Security verification is still running. Please wait a moment and try again.');
+      setError(VERIFICATION_WAIT_ERROR);
       return;
     }
 
@@ -110,7 +115,7 @@ export const LoginPage: React.FC = () => {
       const token = await turnstileRef.current?.getToken();
       if (!token) {
         setSettingUpDemo(false);
-        setError('Security verification is still running. Please wait a moment and try again.');
+        setError(VERIFICATION_WAIT_ERROR);
         return;
       }
 
@@ -294,10 +299,15 @@ export const LoginPage: React.FC = () => {
             <TurnstileWidget
               ref={turnstileRef}
               onToken={() => {
-                setError(null);
+                // Only clear Turnstile-specific wait/load errors; keep auth errors visible until the next submit.
+                setError((prev) =>
+                  prev === VERIFICATION_WAIT_ERROR || prev === VERIFICATION_LOAD_ERROR
+                    ? null
+                    : prev
+                );
               }}
               onError={() => {
-                setError("Verification couldn't load. If you use an ad blocker or privacy extension, please pause it and refresh.");
+                setError(VERIFICATION_LOAD_ERROR);
               }}
             />
 
