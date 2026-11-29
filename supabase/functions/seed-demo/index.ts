@@ -1,6 +1,6 @@
 /**
- * Milestone 3.9: Supabase Edge Function `seed-demo`
- * Seeds 7 days of realistic sample data for anonymous demo visitors.
+ * Milestone 3.9 & 4.5: Supabase Edge Function `seed-demo`
+ * Seeds 14 days of realistic sample data for anonymous demo visitors.
  */
 
 import { createClient } from 'jsr:@supabase/supabase-js@2';

@@ -44,13 +44,17 @@ export const CATEGORY_TINTS: Record<string, CategoryTint> = {
   'reading': 'rose',
   'hobbies': 'rose',
 
-  // Legacy mappings for backward compatibility
+  // Legacy & generic demo mappings
   'digital media time': 'lavender',
   'misc hobby': 'rose',
   'meals': 'mauve',
   'rest': 'sage',
   'travel': 'sage',
   'phone and social media': 'lavender',
+  'study & learning': 'slate',
+  'social': 'mauve',
+  'screen time': 'lavender',
+  'hobbies & creative': 'rose',
 };
 
 export const MIN_GAP_MINUTES = 15;

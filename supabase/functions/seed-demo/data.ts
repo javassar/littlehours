@@ -1,7 +1,7 @@
 /**
- * Milestone 3.9: Authored Seed Data Generator for Demo Sandboxes
+ * Milestone 3.9 & 4.5: Authored Seed Data Generator for Demo Sandboxes
  *
- * Generates 7 days of realistic time log entries, contiguous segments,
+ * Generates 14 days of realistic time log entries, contiguous segments,
  * and pain ratings relative to the visitor's current local date and time.
  */
 
@@ -295,7 +295,7 @@ export const DAY_TEMPLATES: DayTemplate[] = [
       {
         startHour: 10, startMinute: 0, endHour: 11, endMinute: 30,
         raw_text: 'physical therapy appointment for shoulder rehab',
-        painRating: 3,
+        painRating: 4,
         segments: [
           { durationMinutes: 15, activity_label: 'driving to physical therapy', category: 'healthcare' },
           { durationMinutes: 60, activity_label: 'physical therapy session', category: 'healthcare' },
@@ -626,7 +626,7 @@ export interface GeneratedSeedData {
     activity_label: string;
     category: string;
     company: string[];
-    confirmed: true;
+    confirmed: boolean;
     model: 'seed';
     prompt_version: 'seed';
   }>;
@@ -641,7 +641,7 @@ export interface GeneratedSeedData {
 }
 
 /**
- * Generates the full 7 days of demo data tailored to the visitor's current time and time zone.
+ * Generates 14 days of demo data tailored to the visitor's current time and time zone.
  */
 export function generateDemoSeedData(userId: string, timeZone: string, now: Date = new Date()): GeneratedSeedData {
   const result: GeneratedSeedData = {
@@ -705,7 +705,9 @@ export function generateDemoSeedData(userId: string, timeZone: string, now: Date
 
     const template = isWeekend
       ? weekendTemplates[weekendIdx++ % weekendTemplates.length]
-      : weekdayTemplates[weekdayIdx++ % weekdayTemplates.length];
+      : weekdayIdx++ === 7
+      ? DAY_TEMPLATES[2] // Include one vacation day in the 14-day window
+      : weekdayTemplates[(weekdayIdx - 1) % weekdayTemplates.length];
 
     // Next day's date for midnight wrap
     const nextDate = new Date(Date.UTC(localYear, localMonth - 1, localDay + dayOffset + 1));
@@ -784,12 +786,16 @@ export function generateDemoSeedData(userId: string, timeZone: string, now: Date
     }
   }
 
-  // Today (dayOffset 0): stop ~90 minutes before now
-  for (const ent of TODAY_ENTRY_BLUEPRINTS) {
-    const entEndTotalMinutes = ent.endHour * 60 + ent.endMinute;
-    if (entEndTotalMinutes > todayCutoffMinutes) {
-      break; // Stop here so Log screen opens with a sensible default start time!
-    }
+  // Today (dayOffset 0): stop ~90 minutes before now, leaving the newest 1-2 entries unconfirmed
+  // so visitors can try the Unchecked filter, Data quality notice, and segment confirmation sheet.
+  const todayTemplates = TODAY_ENTRY_BLUEPRINTS.filter(
+    (ent) => ent.endHour * 60 + ent.endMinute <= todayCutoffMinutes
+  );
+  const unconfirmedCount = todayTemplates.length >= 3 ? 2 : 1;
+
+  for (let tIdx = 0; tIdx < todayTemplates.length; tIdx++) {
+    const ent = todayTemplates[tIdx];
+    const isConfirmed = tIdx < todayTemplates.length - unconfirmedCount;
 
     const entryId = crypto.randomUUID();
     const startIso = buildIsoWithOffset(localYear, localMonth, localDay, ent.startHour, ent.startMinute, timeZone);
@@ -822,7 +828,7 @@ export function generateDemoSeedData(userId: string, timeZone: string, now: Date
         activity_label: seg.activity_label,
         category: seg.category,
         company: seg.company ? [...seg.company] : [],
-        confirmed: true,
+        confirmed: isConfirmed,
         model: 'seed',
         prompt_version: 'seed',
       });

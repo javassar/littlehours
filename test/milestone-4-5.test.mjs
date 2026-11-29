@@ -12,8 +12,10 @@ import {
   formatHoursMinutes,
   getPreviousWeekStart,
   getWeekStartForDate,
+  CATEGORY_TINTS as WEEK_CATEGORY_TINTS,
 } from '../src/lib/weekSummary.ts';
 import { generateDemoSeedData } from '../supabase/functions/seed-demo/data.ts';
+import demoCategories from '../src/lib/demoCategories.json' with { type: 'json' };
 
 console.log('--- Testing Milestone 4.5: Demo data, polish, and README ---\n');
 
@@ -77,7 +79,27 @@ console.log('[Check 1] Demo sandbox seed data covers 14 days with comparison sec
   assert(currentWeekSummary.comparison.deltas.length > 0, 'Comparison must contain deltas');
   assert.strictEqual(typeof currentWeekSummary.comparison.workDeltaMinutes, 'number');
 
-  console.log('✓ Check 1 passed: 14 days of demo seed data generates a fully populated Week in Review and active comparison.');
+  // Verify vacation day and unconfirmed segments are seeded for the full demo experience
+  assert(prevWeekSummary.vacationMs > 0, 'Demo seed data must include a vacation day');
+  assert(
+    currentWeekSummary.quality.unconfirmedSegments > 0,
+    'Demo seed data must include unconfirmed segments on Today for Unchecked filter and quality notice'
+  );
+
+  // Verify every generic demo category has an explicit tint mapping in weekSummary.ts and Chip.tsx
+  const chipCode = fs.readFileSync(path.resolve('src/components/Chip.tsx'), 'utf8');
+  for (const cat of demoCategories) {
+    assert(
+      WEEK_CATEGORY_TINTS[cat.name],
+      `weekSummary.ts CATEGORY_TINTS must map demo category "${cat.name}"`
+    );
+    assert(
+      chipCode.includes(`'${cat.name}':`),
+      `Chip.tsx CATEGORY_TINTS must map demo category "${cat.name}"`
+    );
+  }
+
+  console.log('✓ Check 1 passed: 14 days of demo seed data generates a fully populated Week in Review, vacation day, unconfirmed entries, and mapped category tints.');
 }
 
 // ==========================================

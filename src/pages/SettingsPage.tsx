@@ -100,6 +100,7 @@ export const SettingsPage: React.FC = () => {
 
   // Vacation hours calculation (Milestone 3.7)
   const [vacationDurationMs, setVacationDurationMs] = useState<number>(0);
+  const [demoResetCount, setDemoResetCount] = useState<number>(0);
 
   // Prompt version stats
   const [promptStats, setPromptStats] = useState<Record<string, number>>({});
@@ -116,7 +117,7 @@ export const SettingsPage: React.FC = () => {
 
   useEffect(() => {
     fetchPromptStats();
-  }, [user?.id]);
+  }, [user?.id, demoResetCount]);
 
   // Re-read entries state
   const [includeConfirmed, setIncludeConfirmed] = useState(false);
@@ -180,7 +181,7 @@ export const SettingsPage: React.FC = () => {
     return () => {
       isMounted = false;
     };
-  }, [user?.id, fromDate, toDate]);
+  }, [user?.id, fromDate, toDate, demoResetCount]);
 
   // Push reminders state (Milestone 3.1)
   const [pushStatus, setPushStatus] = useState<PushStatus>({
@@ -327,6 +328,15 @@ export const SettingsPage: React.FC = () => {
         } else if (remainingResets !== null) {
           setRemainingResets(Math.max(0, remainingResets - 1));
         }
+        try {
+          sessionStorage.removeItem('littlehours_session_featured_categories');
+        } catch {
+          // ignore
+        }
+        if (refreshSettings) {
+          await refreshSettings();
+        }
+        setDemoResetCount((c) => c + 1);
         showToast('Sample data restored');
       }
     } catch (err) {
@@ -911,10 +921,10 @@ export const SettingsPage: React.FC = () => {
     setExportStatus(null);
   };
 
-  // Sort prompt versions so 'v2' comes first
+  // Sort prompt versions so 'v3' comes first
   const sortedPromptVersions = Object.keys(promptStats).sort((a, b) => {
-    if (a === 'v2') return -1;
-    if (b === 'v2') return 1;
+    if (a === 'v3') return -1;
+    if (b === 'v3') return 1;
     return a.localeCompare(b);
   });
 
@@ -1183,7 +1193,7 @@ export const SettingsPage: React.FC = () => {
             {sortedPromptVersions.map((ver) => (
               <div key={ver} className="prompt-version-pill">
                 <span className="prompt-version-tag">
-                  {ver === 'v2' ? 'v2 (current)' : ver}
+                  {ver === 'v3' ? 'v3 (current)' : ver}
                 </span>
                 <span className="prompt-version-count">{promptStats[ver]}</span>
               </div>
