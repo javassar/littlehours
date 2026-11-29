@@ -400,12 +400,17 @@
 }
 
 /* History Filter Bar (Unchecked logs button) */
+.history-page {
+  padding-top: 22px; /* Aligns content start cleanly beneath the 22px hanging header lace trim */
+}
+
 .history-filter-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  margin-bottom: 16px;
+  margin-top: 12px;
+  margin-bottom: 12px;
   min-width: 0;
   width: 100%;
 }
@@ -414,8 +419,8 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  height: 40px;
-  min-height: 44px;
+  height: 36px;
+  min-height: 36px;
   padding: 0 16px;
   border-radius: var(--radius-button);
   border: 1px solid rgba(184, 114, 127, 0.35);
