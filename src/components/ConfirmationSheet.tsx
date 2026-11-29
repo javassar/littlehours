@@ -72,6 +72,7 @@ export const ConfirmationSheet: React.FC<ConfirmationSheetProps> = ({
   }, [existingSegments, initialSegments]);
 
   useEffect(() => {
+    setSparkleActive(false);
     if (isOpen) {
       setSegments(
         [...initialSegments].sort(
@@ -288,7 +289,6 @@ export const ConfirmationSheet: React.FC<ConfirmationSheetProps> = ({
   const handleLooksRight = async () => {
     setSparkleActive(true);
     setIsSaving(true);
-    const sparkleTimer = setTimeout(() => setSparkleActive(false), 1500);
     try {
       const confirmedSegments = segments.map((s) => ({ ...s, confirmed: true }));
       await Promise.all([
@@ -297,9 +297,9 @@ export const ConfirmationSheet: React.FC<ConfirmationSheetProps> = ({
       ]);
       onClose();
     } catch {
-      setSparkleActive(false);
+      // Keep sheet open if saving fails
     } finally {
-      clearTimeout(sparkleTimer);
+      setSparkleActive(false);
       setIsSaving(false);
     }
   };
