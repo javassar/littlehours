@@ -267,6 +267,20 @@
   color: var(--mauve);
 }
 
+.last-log-reading {
+  flex-basis: 100%;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 4px;
+  padding-top: 6px;
+  border-top: 1px dashed rgba(184, 114, 127, 0.25);
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: 15px;
+  color: var(--mauve);
+}
+
 /* Storybook Swan Colophon at bottom of Log screen */
 .log-swan-colophon {
   display: flex;

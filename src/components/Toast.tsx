@@ -1,10 +1,12 @@
 import React, { useEffect } from 'react';
 import { Sparkle } from './illustrations/Sparkle';
+import { RotatingSparkle } from './Sparkles';
 import './Toast.css';
 
 export interface ToastProps {
   message?: string;
   visible: boolean;
+  loading?: boolean;
   onClose?: () => void;
   durationMs?: number;
 }
@@ -12,6 +14,7 @@ export interface ToastProps {
 export const Toast: React.FC<ToastProps> = ({
   message = 'Saved',
   visible,
+  loading = false,
   onClose,
   durationMs,
 }) => {
@@ -19,14 +22,14 @@ export const Toast: React.FC<ToastProps> = ({
   const effectiveDuration = durationMs ?? Math.max(3500, Math.min(8000, (message?.length || 0) * 85));
 
   useEffect(() => {
-    if (!visible || !onClose) return;
+    if (!visible || loading || !onClose) return;
 
     const timer = window.setTimeout(() => {
       onClose();
     }, effectiveDuration);
 
     return () => clearTimeout(timer);
-  }, [visible, onClose, effectiveDuration]);
+  }, [visible, loading, onClose, effectiveDuration]);
 
   if (!visible) return null;
 
@@ -37,7 +40,11 @@ export const Toast: React.FC<ToastProps> = ({
         onClick={onClose}
         title="Tap to dismiss"
       >
-        <Sparkle size={14} color="var(--gold)" />
+        {loading ? (
+          <RotatingSparkle size={14} color="var(--gold)" />
+        ) : (
+          <Sparkle size={14} color="var(--gold)" />
+        )}
         <span className="toast-message">{message}</span>
       </div>
     </div>

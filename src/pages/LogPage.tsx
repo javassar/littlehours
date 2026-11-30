@@ -4,6 +4,7 @@ import {
   Card,
   Button,
   SparkleBurst,
+  RotatingSparkle,
   Toast,
   WindowEditSheet,
   ConfirmationSheet,
@@ -77,6 +78,9 @@ export const LogPage: React.FC = () => {
   const [sparkleActive, setSparkleActive] = useState(false);
   const [toastVisible, setToastVisible] = useState(false);
   const [toastMessage, setToastMessage] = useState('Saved');
+  const [toastLoading, setToastLoading] = useState(false);
+  const [isReadingEntry, setIsReadingEntry] = useState(false);
+  const pollIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   // Vacation mode state (read from settings, Milestone 3.7)
   const [vacationMode, setVacationModeState] = useState<boolean>(Boolean(settings?.vacation_mode));
@@ -137,10 +141,16 @@ export const LogPage: React.FC = () => {
     }
   };
 
-  // 1. Focus textarea on mount and adjust height
+  // 1. Focus textarea on mount, adjust height, and clean up active poll timer on unmount
   useEffect(() => {
     textareaRef.current?.focus();
     adjustTextareaHeight();
+    return () => {
+      if (pollIntervalRef.current) {
+        clearInterval(pollIntervalRef.current);
+        pollIntervalRef.current = null;
+      }
+    };
   }, []);
 
   // 2. Fetch latest window end among saved and queued entries
@@ -245,12 +255,22 @@ export const LogPage: React.FC = () => {
 
   // Poll for background AI parse completion to open confirmation sheet
   const pollForParseCompletion = (id: string, entryRawText: string) => {
+    if (pollIntervalRef.current) {
+      clearInterval(pollIntervalRef.current);
+      pollIntervalRef.current = null;
+    }
+
     let attempts = 0;
-    const maxAttempts = 15; // up to ~30 seconds
+    const maxAttempts = 20; // up to ~30 seconds
     const interval = setInterval(async () => {
       attempts += 1;
       if (attempts > maxAttempts) {
         clearInterval(interval);
+        if (pollIntervalRef.current === interval) pollIntervalRef.current = null;
+        setIsReadingEntry(false);
+        setToastLoading(false);
+        setToastMessage('Still reading in the background. Check History in a moment.');
+        setToastVisible(true);
         return;
       }
 
@@ -283,11 +303,18 @@ export const LogPage: React.FC = () => {
 
         if (data.parse_status === 'pending' && data.clarification_question === 'demo_limit') {
           clearInterval(interval);
+          if (pollIntervalRef.current === interval) pollIntervalRef.current = null;
           console.log('[Poll] Entry hit demo limit');
+          setIsReadingEntry(false);
+          setToastLoading(false);
           setToastMessage('Not read: demo limit reached.');
           setToastVisible(true);
         } else if (data.parse_status === 'parsed') {
           clearInterval(interval);
+          if (pollIntervalRef.current === interval) pollIntervalRef.current = null;
+          setIsReadingEntry(false);
+          setToastLoading(false);
+          setToastVisible(false);
           if (Array.isArray(data.segments) && data.segments.length > 0) {
             const sorted = [...data.segments].sort(
               (a: any, b: any) =>
@@ -318,17 +345,27 @@ export const LogPage: React.FC = () => {
           }
         } else if (data.parse_status === 'needs_clarification') {
           clearInterval(interval);
+          if (pollIntervalRef.current === interval) pollIntervalRef.current = null;
           console.log('[Poll] Entry needs clarification:', data.clarification_question);
+          setIsReadingEntry(false);
+          setToastLoading(false);
           setToastMessage(`Needs clarification: ${data.clarification_question || 'See History'}`);
           setToastVisible(true);
         } else if (data.parse_status === 'failed') {
           clearInterval(interval);
+          if (pollIntervalRef.current === interval) pollIntervalRef.current = null;
           console.log('[Poll] Entry failed to parse:', data.clarification_question);
+          setIsReadingEntry(false);
+          setToastLoading(false);
+          setToastMessage("Saved, but couldn't read that one. Check History to try again.");
+          setToastVisible(true);
         }
       } catch (err) {
         console.warn('[Poll] exception:', err);
       }
-    }, 2000);
+    }, 1500);
+
+    pollIntervalRef.current = interval;
   };
 
   // Save entry and/or pain rating (handles both online save and offline queue)
@@ -360,6 +397,7 @@ export const LogPage: React.FC = () => {
         await enqueueRating(ratingPayload);
         setPainRating(null);
         setCustomRatedAt(null);
+        setToastLoading(false);
         setToastMessage('Saved rating (waiting to sync)');
         setSparkleActive(true);
         setToastVisible(true);
@@ -378,6 +416,7 @@ export const LogPage: React.FC = () => {
 
           if (isNetworkErr) {
             await enqueueRating(ratingPayload);
+            setToastLoading(false);
             setToastMessage('Saved rating (waiting to sync)');
           } else {
             setSaveError('We could not save your rating right now. Please try again.');
@@ -385,6 +424,7 @@ export const LogPage: React.FC = () => {
             return;
           }
         } else {
+          setToastLoading(false);
           setToastMessage('Saved');
         }
 
@@ -397,6 +437,7 @@ export const LogPage: React.FC = () => {
         await enqueueRating(ratingPayload);
         setPainRating(null);
         setCustomRatedAt(null);
+        setToastLoading(false);
         setToastMessage('Saved rating (waiting to sync)');
         setSparkleActive(true);
         setToastVisible(true);
@@ -465,7 +506,9 @@ export const LogPage: React.FC = () => {
         raw_text: rawText,
       });
 
-      setToastMessage(wasOffline ? 'Saved (waiting to sync)' : 'Saved');
+      setToastLoading(!wasOffline);
+      setIsReadingEntry(!wasOffline);
+      setToastMessage(wasOffline ? 'Saved (waiting to sync)' : 'Saved · Reading your entry...');
       setSparkleActive(true);
       setToastVisible(true);
 
@@ -568,11 +611,13 @@ export const LogPage: React.FC = () => {
 
     if (rpcErr) {
       console.error('Error applying segments with adjustments:', rpcErr);
+      setToastLoading(false);
       setToastMessage(`Error confirming: ${rpcErr.message}`);
       setToastVisible(true);
       return;
     }
 
+    setToastLoading(false);
     setToastMessage('Segments confirmed');
     setToastVisible(true);
     setIsConfirmationOpen(false);
@@ -602,7 +647,15 @@ export const LogPage: React.FC = () => {
 
   return (
     <div className="page-container screen-fade-in log-page">
-      <Toast visible={toastVisible} message={toastMessage} onClose={() => setToastVisible(false)} />
+      <Toast
+        visible={toastVisible}
+        message={toastMessage}
+        loading={toastLoading}
+        onClose={() => {
+          setToastVisible(false);
+          setToastLoading(false);
+        }}
+      />
 
       {/* Vacation mode ribbon (Milestone 3.7) */}
       {vacationMode && (
@@ -726,6 +779,12 @@ export const LogPage: React.FC = () => {
               ? `${lastEntry.raw_text.slice(0, 40)}…`
               : lastEntry.raw_text}"
           </span>
+          {isReadingEntry && (
+            <span className="last-log-reading" role="status" aria-live="polite">
+              <RotatingSparkle size={13} color="var(--mauve)" />
+              <span>Reading your entry...</span>
+            </span>
+          )}
         </div>
       )}
 
