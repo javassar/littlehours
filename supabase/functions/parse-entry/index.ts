@@ -5,7 +5,7 @@
 
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { SYSTEM_PROMPT, PROMPT_VERSION } from './prompt.ts';
-import { validateParseResult, ParseResponse } from './validator.ts';
+import { validateParseResult, formatIsoInTimeZone, ParseResponse } from './validator.ts';
 import {
   DEMO_MAX_TEXT_CHARS,
   DEMO_MAX_FOLLOWUP_CHARS,
@@ -328,12 +328,14 @@ Deno.serve(async (req: Request) => {
     }));
 
     const onVacation = Boolean(entry.on_vacation);
+    const localWindowStart = formatIsoInTimeZone(entry.window_start, timeZone);
+    const localWindowEnd = formatIsoInTimeZone(entry.window_end, timeZone);
 
     const initialUserPayload = {
       raw_text: entry.raw_text,
       follow_ups: followUpsFormatted,
-      window_start: entry.window_start,
-      window_end: entry.window_end,
+      window_start: localWindowStart,
+      window_end: localWindowEnd,
       timezone: timeZone,
       on_vacation: onVacation,
       categories: categories,
@@ -375,11 +377,11 @@ Deno.serve(async (req: Request) => {
                     properties: {
                       start_time: {
                         type: 'STRING',
-                        description: 'ISO 8601 with UTC offset',
+                        description: 'ISO 8601 in the user timezone with local UTC offset, matching window_start/window_end offset',
                       },
                       end_time: {
                         type: 'STRING',
-                        description: 'ISO 8601 with UTC offset',
+                        description: 'ISO 8601 in the user timezone with local UTC offset, matching window_start/window_end offset',
                       },
                       activity_label: {
                         type: 'STRING',
@@ -464,9 +466,10 @@ Deno.serve(async (req: Request) => {
       try {
         // Attempt 1
         const attempt1 = await callGemini(contents);
-        const val1 = validateParseResult(attempt1.parsed, entry.window_start, entry.window_end, categories, {
+        const val1 = validateParseResult(attempt1.parsed, localWindowStart, localWindowEnd, categories, {
           onVacation,
           companyUsed,
+          timeZone,
         });
 
         if (val1.valid) {
@@ -488,9 +491,10 @@ Deno.serve(async (req: Request) => {
           });
 
           const attempt2 = await callGemini(contents);
-          const val2 = validateParseResult(attempt2.parsed, entry.window_start, entry.window_end, categories, {
+          const val2 = validateParseResult(attempt2.parsed, localWindowStart, localWindowEnd, categories, {
             onVacation,
             companyUsed,
+            timeZone,
           });
 
           if (val2.valid) {
